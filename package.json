@@ -14,17 +14,13 @@
   "author": "leekh8",
   "license": "ISC",
   "dependencies": {
-    "axios": "^1.7.7",
     "body-parser": "^1.20.3",
     "cheerio": "^1.0.0",
     "dotenv": "^16.4.5",
     "ejs": "^3.1.10",
     "express": "^4.19.2",
     "express-session": "^1.18.1",
-    "node-fetch": "^3.3.2",
     "nodemailer": "^6.9.16",
-    "path": "^0.12.7",
-    "puppeteer": "^23.8.0",
-    "url": "^0.11.4"
+    "puppeteer": "^23.8.0"
   }
 }

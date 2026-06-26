@@ -144,7 +144,7 @@ app.post("/submit-feedback", async (req, res) => {
     // 이메일 전송
     await transporter.sendMail({
       from: email,
-      to: "contact.us.universally.now@gmail.com",
+      to: process.env.CONTACT_EMAIL,
       subject: `Site Mapper 피드백 from ${email}`,
       text: message,
     });
