@@ -1,11 +1,11 @@
 import express from "express";
 import bodyParser from "body-parser";
 import { generateSitemapXML } from "./utils/sitemapGenerator.js";
+import { assertPublicUrl } from "./utils/ssrfGuard.js";
 import path from "path";
 import session from "express-session";
 import dotenv from "dotenv";
 import nodemailer from "nodemailer";
-import fs from "fs/promises";
 
 dotenv.config();
 
@@ -68,6 +68,13 @@ app.post("/generate", async (req, res) => {
     url = `https://${url}`;
   }
 
+  // SSRF 방지: 내부망/loopback/메타데이터로 연결되는 주소는 거부
+  try {
+    await assertPublicUrl(url);
+  } catch (err) {
+    return res.redirect("/?error=" + encodeURIComponent(err.message));
+  }
+
   try {
     const { sitemap } = await generateSitemapXML(url);
 
@@ -76,36 +83,28 @@ app.post("/generate", async (req, res) => {
     res.redirect("/?keep=true"); // 생성 후 메인 페이지로 리다이렉트
   } catch (err) {
     console.error(err);
-    res.redirect("/?error=사이트맵 생성 중 오류가 발생했습니다.");
+    // generateSitemapXML이 보존한 구체 사유(로드 실패/링크 없음 등)를 그대로 안내
+    res.redirect(
+      "/?error=" +
+        encodeURIComponent(err.message || "사이트맵 생성 중 오류가 발생했습니다.")
+    );
   }
 });
 
 // 사이트맵 다운로드 GET 요청
-app.get("/download", async (req, res) => {
+app.get("/download", (req, res) => {
   const sitemap = req.session.sitemap;
 
   if (!sitemap) {
     return res.redirect("/?error=다운로드할 사이트맵이 없습니다.");
   }
 
-  try {
-    // 파일 저장 경로 설정
-    const dirPath = path.resolve("public");
-    await fs.mkdir(dirPath, { recursive: true });
-
-    const filePath = path.join(dirPath, `sitemap-${Date.now()}.xml`);
-    await fs.writeFile(filePath, sitemap); // 파일 저장
-
-    res.download(filePath, "sitemap.xml", (err) => {
-      if (err) {
-        console.error("파일 다운로드 오류:", err.message);
-        res.redirect("/?error=다운로드에 실패했습니다.");
-      }
-    });
-  } catch (error) {
-    console.error("다운로드 처리 실패:", error.message);
-    res.redirect("/?error=다운로드 처리 중 문제가 발생했습니다.");
-  }
+  // 세션의 사이트맵을 파일 생성 없이 바로 전송한다.
+  // (기존 방식은 public/ 아래에 파일을 쓰고 지우지 않아 디스크 누수 +
+  //  정적 서빙으로 모든 사용자 사이트맵이 URL로 영구 공개되는 문제가 있었다.)
+  res.set("Content-Type", "application/xml; charset=utf-8");
+  res.set("Content-Disposition", 'attachment; filename="sitemap.xml"');
+  res.send(sitemap);
 });
 
 // 사용 가이드 페이지
@@ -125,7 +124,9 @@ app.get("/contact", (req, res) => {
 app.post("/submit-feedback", async (req, res) => {
   const { email, message } = req.body;
 
-  if (!email || !message || message.length < 10) {
+  // 서버측 이메일 형식 검증(공백/개행 불가) → subject 보간 시 헤더 인젝션 차단
+  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!email || !emailPattern.test(email) || !message || message.trim().length < 10) {
     return res.redirect(
       "/contact?error=올바른 이메일과 메시지를 입력해주세요."
     );
@@ -141,9 +142,11 @@ app.post("/submit-feedback", async (req, res) => {
       },
     });
 
-    // 이메일 전송
+    // 발신자는 인증된 계정으로 고정하고, 사용자 주소는 replyTo로 둔다.
+    // (from에 사용자 입력을 그대로 쓰면 스푸핑/헤더 인젝션 소지 + Gmail이 거부)
     await transporter.sendMail({
-      from: email,
+      from: process.env.EMAIL_ADDRESS,
+      replyTo: email,
       to: process.env.CONTACT_EMAIL,
       subject: `Site Mapper 피드백 from ${email}`,
       text: message,

@@ -2,9 +2,12 @@ import * as cheerio from "cheerio";
 import puppeteer from "puppeteer";
 
 export const generateSitemapXML = async (url) => {
+  // browser를 바깥 스코프에 두고 finally에서 반드시 close → goto 실패 시에도
+  // Chromium 프로세스가 남지 않도록(리소스 누수 방지) 한다.
+  let browser;
   try {
     // Puppeteer로 HTML 데이터 수집
-    const browser = await puppeteer.launch();
+    browser = await puppeteer.launch();
     const page = await browser.newPage();
     try {
       await page.goto(url, { waitUntil: "networkidle2" });
@@ -15,7 +18,6 @@ export const generateSitemapXML = async (url) => {
       );
     }
     const html = await page.content();
-    await browser.close();
 
     // HTML 파싱
     const $ = cheerio.load(html);
@@ -55,8 +57,8 @@ export const generateSitemapXML = async (url) => {
     sitemap += `</urlset>`;
 
     return { sitemap };
-  } catch (error) {
-    console.error("사이트맵 생성 실패:", error.message);
-    throw new Error("사이트맵 생성에 실패했습니다.");
+  } finally {
+    // 정상/예외 어느 경로든 브라우저 정리
+    if (browser) await browser.close();
   }
 };
