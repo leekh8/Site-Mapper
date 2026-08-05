@@ -1,64 +1,98 @@
 import * as cheerio from "cheerio";
 import puppeteer from "puppeteer";
 
-export const generateSitemapXML = async (url) => {
-  // browser를 바깥 스코프에 두고 finally에서 반드시 close → goto 실패 시에도
-  // Chromium 프로세스가 남지 않도록(리소스 누수 방지) 한다.
+// 경로 깊이에 따라 changefreq / priority 결정
+const getUrlMeta = (url, baseURL) => {
+  const depth = new URL(url).pathname
+    .replace(/\/$/, "")
+    .split("/")
+    .filter(Boolean).length;
+  if (depth === 0) return { changefreq: "daily", priority: "1.0" };
+  if (depth === 1) return { changefreq: "weekly", priority: "0.8" };
+  if (depth === 2) return { changefreq: "monthly", priority: "0.6" };
+  return { changefreq: "yearly", priority: "0.4" };
+};
+
+// BFS 깊이 크롤링.
+// onProgress({ found, current }) 콜백으로 실시간 진행 상황 알림.
+export const generateSitemapXML = async (
+  startUrl,
+  { maxDepth = 2, onProgress = null } = {}
+) => {
   let browser;
   try {
-    // Puppeteer로 HTML 데이터 수집
-    browser = await puppeteer.launch();
-    const page = await browser.newPage();
-    try {
-      await page.goto(url, { waitUntil: "networkidle2" });
-    } catch (error) {
-      console.error("URL 로드 실패:", error.message);
-      throw new Error(
-        "URL을 로드하는 중 문제가 발생했습니다. 유효한 URL인지 확인해주세요."
-      );
-    }
-    const html = await page.content();
+    browser = await puppeteer.launch({
+      args: ["--no-sandbox", "--disable-setuid-sandbox"],
+    });
 
-    // HTML 파싱
-    const $ = cheerio.load(html);
-    const baseURL = new URL(url);
+    const baseURL = new URL(startUrl);
     const visited = new Set();
+    const queue = [{ url: startUrl, depth: 0 }];
 
-    $("a[href]").each((_, element) => {
-      let link = $(element).attr("href")?.trim();
-      if (!link) return;
+    while (queue.length > 0) {
+      const { url: currentUrl, depth } = queue.shift();
+      if (visited.has(currentUrl)) continue;
+      visited.add(currentUrl);
 
-      if (link.startsWith("/") || !link.startsWith("http")) {
-        link = new URL(link, baseURL).href;
+      onProgress?.({ found: visited.size, current: currentUrl });
+
+      if (depth >= maxDepth) continue;
+
+      const page = await browser.newPage();
+      try {
+        await page.goto(currentUrl, {
+          waitUntil: "networkidle2",
+          timeout: 15000,
+        });
+        const html = await page.content();
+        const $ = cheerio.load(html);
+
+        $("a[href]").each((_, el) => {
+          let link = $(el).attr("href")?.trim();
+          if (!link) return;
+          try {
+            if (!link.startsWith("http")) {
+              link = new URL(link, baseURL).href;
+            }
+            const linkURL = new URL(link);
+            // 쿼리/해시 제거 후 정규화
+            const normalized = linkURL.origin + linkURL.pathname;
+            if (
+              linkURL.hostname === baseURL.hostname &&
+              !visited.has(normalized)
+            ) {
+              queue.push({ url: normalized, depth: depth + 1 });
+            }
+          } catch {
+            // 파싱 불가 링크 무시
+          }
+        });
+      } catch (e) {
+        console.warn(`페이지 로드 스킵: ${currentUrl} — ${e.message}`);
+      } finally {
+        await page.close();
       }
-
-      const linkURL = new URL(link);
-      if (linkURL.hostname === baseURL.hostname && !visited.has(link)) {
-        visited.add(link);
-      }
-    });
-
-    if (visited.size === 0) {
-      throw new Error("수집할 링크가 없습니다. 페이지를 확인해주세요.");
     }
 
-    // 사이트맵 생성
-    let sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-      <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`;
-    visited.forEach((link) => {
-      sitemap += `
-      <url>
-        <loc>${link}</loc>
-        <lastmod>${new Date().toISOString().split("T")[0]}</lastmod>
-        <changefreq>daily</changefreq>
-        <priority>0.8</priority>
-      </url>`;
-    });
-    sitemap += `</urlset>`;
+    if (visited.size === 0)
+      throw new Error("수집할 링크가 없습니다. 페이지를 확인해주세요.");
 
-    return { sitemap };
+    const today = new Date().toISOString().split("T")[0];
+    let sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`;
+    for (const link of visited) {
+      const { changefreq, priority } = getUrlMeta(link, baseURL);
+      sitemap +=
+        `\n  <url>` +
+        `\n    <loc>${link}</loc>` +
+        `\n    <lastmod>${today}</lastmod>` +
+        `\n    <changefreq>${changefreq}</changefreq>` +
+        `\n    <priority>${priority}</priority>` +
+        `\n  </url>`;
+    }
+    sitemap += `\n</urlset>`;
+
+    return { sitemap, count: visited.size };
   } finally {
-    // 정상/예외 어느 경로든 브라우저 정리
     if (browser) await browser.close();
   }
 };
