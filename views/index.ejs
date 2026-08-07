@@ -1,42 +1,10 @@
 <!DOCTYPE html>
 <html lang="ko">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Site Mapper - 사이트맵을 쉽게 생성하는 도구" />
-    <title>Site Mapper</title>
-    <link rel="stylesheet" href="/styles.css" />
-    <link rel="icon" href="/favicon.ico" type="image/x-icon" />
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet" />
-    <style>
-      .progress-wrap { margin-top: 1rem; }
-      .progress-bar-bg {
-        background: #e9ecef;
-        border-radius: 4px;
-        height: 8px;
-        overflow: hidden;
-        margin-bottom: 0.5rem;
-      }
-      .progress-bar-fill {
-        background: #0d6efd;
-        height: 100%;
-        width: 0%;
-        transition: width 0.3s ease;
-        border-radius: 4px;
-      }
-      .progress-label { font-size: 0.85rem; color: #6c757d; }
-      .progress-current {
-        font-size: 0.75rem;
-        color: #999;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        max-width: 100%;
-      }
-      .depth-select { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.5rem; }
-      .depth-select label { font-size: 0.9rem; }
-      .depth-select select { padding: 0.25rem 0.5rem; border-radius: 4px; border: 1px solid #ced4da; }
-    </style>
+    <%- include('partials/head', {
+      title: 'Site Mapper',
+      description: 'URL 하나로 사이트의 링크를 훑어 표준 sitemap.xml을 만듭니다.'
+    }) %>
   </head>
   <body>
     <div class="container">

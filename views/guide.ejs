@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="ko">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>사용 가이드</title>
-    <link rel="stylesheet" href="/styles.css" />
+    <%- include('partials/head', {
+      title: '사용 가이드 | Site Mapper',
+      description: 'Site Mapper로 sitemap.xml을 만들고 검색엔진에 제출하는 방법.'
+    }) %>
   </head>
   <body>
     <div class="container">
@@ -13,22 +13,13 @@
         <%- include('partials/header') %>
         <div class="mt-5 p-5 bg-white rounded shadow">
           <ol class="list-unstyled">
-            <li
-              class="mb-4"
-              style="border-left: 4px solid #0077b6; padding-left: 10px"
-            >
+            <li class="mb-4 item-container">
               <strong>1단계:</strong> URL 입력창에 사이트 주소를 입력합니다.
             </li>
-            <li
-              class="mb-4"
-              style="border-left: 4px solid #0077b6; padding-left: 10px"
-            >
+            <li class="mb-4 item-container">
               <strong>2단계:</strong> "사이트맵 생성" 버튼을 클릭합니다.
             </li>
-            <li
-              class="mb-4"
-              style="border-left: 4px solid #0077b6; padding-left: 10px"
-            >
+            <li class="mb-4 item-container">
               <strong>3단계:</strong> 결과를 확인하고 "다운로드" 버튼을
               클릭합니다.
             </li>
