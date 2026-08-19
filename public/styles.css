@@ -27,6 +27,11 @@
   --danger-dark: #9c1f24;
   --danger-weak: #fdecec;
 
+  /* 컬러 면 위에 얹는 글자.
+     배경색과 함께 뒤집혀야 한다 — 다크의 brand/ok/danger는 밝은 색이라
+     흰 글자를 그대로 두면 대비가 2.1~2.8:1로 떨어져 WCAG AA에 걸린다. */
+  --on-accent: #ffffff;
+
   --radius: 8px;
   --radius-lg: 12px;
   --shadow: 0 1px 2px rgba(35, 48, 58, 0.06), 0 6px 20px rgba(35, 48, 58, 0.07);
@@ -56,6 +61,9 @@
     --danger: #f0757c;
     --danger-dark: #f79aa0;
     --danger-weak: #2a1c1e;
+
+    /* 밝아진 컬러 면 위에는 어두운 글자여야 읽힌다 (6.3~8.4:1) */
+    --on-accent: #121a21;
 
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.3);
   }
@@ -162,7 +170,7 @@ a:hover {
   border: none;
   border-radius: var(--radius);
   cursor: pointer;
-  color: #fff;
+  color: var(--on-accent);
   text-decoration: none;
   display: inline-block;
   transition: background-color 0.2s ease, transform 0.1s ease;
