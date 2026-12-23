@@ -1,0 +1,23 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      # 테스트는 Node 내장 모듈만 쓴다. npm install(Chrome 다운로드 포함) 없이 돈다.
+      - name: Syntax check
+        run: for f in index.js utils/*.js; do node --check "$f"; done
+      - name: Unit tests
+        run: node --test

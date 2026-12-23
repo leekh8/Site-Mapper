@@ -82,11 +82,8 @@
       </div>
 
       <% if (sitemapGenerated) { %>
-      <script>
-        // 세션에 이전 결과가 있으면 복원
-        document.getElementById('emptyBox').style.display = 'none';
-        showResult(<%- JSON.stringify(sitemapGenerated) %>, null);
-      </script>
+      <!-- 세션에 남은 이전 결과. < 를 \u003c 로 바꿔 </script> 로 태그를 닫지 못하게 한다 -->
+      <script type="application/json" id="savedSitemap"><%- JSON.stringify(sitemapGenerated).replace(/</g, '\\u003c') %></script>
       <% } %>
     </div>
 
@@ -129,11 +126,14 @@
 
         es.addEventListener('done', (e) => {
           es.close();
-          const { sitemap, count } = JSON.parse(e.data);
+          const { sitemap, count, truncated } = JSON.parse(e.data);
           document.getElementById('loading').style.display = 'none';
           document.getElementById('progressFill').style.width = '100%';
           document.getElementById('generateBtn').disabled = false;
           showResult(sitemap, count);
+          if (truncated) {
+            showError('크롤 상한(페이지 50개, URL 500개, 90초)에 닿아 일부만 담았습니다.');
+          }
         });
 
         es.addEventListener('error', (e) => {
@@ -181,6 +181,16 @@
         a.click();
         URL.revokeObjectURL(a.href);
       }
+
+      // 세션에 이전 결과가 있으면 복원. 예전에는 showResult 가 정의되기 전에 불러 ReferenceError 로 멈췄다.
+      (function restoreSaved() {
+        const saved = document.getElementById('savedSitemap');
+        if (!saved) return;
+        try {
+          document.getElementById('emptyBox').style.display = 'none';
+          showResult(JSON.parse(saved.textContent), null);
+        } catch {}
+      })();
 
       function resetAll() {
         currentSitemap = null;
