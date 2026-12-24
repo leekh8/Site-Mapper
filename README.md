@@ -23,7 +23,8 @@ Generating a `sitemap.xml` by hand is tedious and error-prone, and many online g
 ## Usage
 
 ```bash
-# 1. Install dependencies (also downloads a Chromium build for Puppeteer)
+# 1. Install dependencies (also downloads a Chromium build for Puppeteer
+#    into ./.cache/puppeteer, see .puppeteerrc.cjs)
 npm install
 
 # 2. Create a .env file (see variables below)
@@ -50,6 +51,8 @@ Routes: `GET /` (form + result), `GET /crawl?url=&depth=` (Server-Sent Events: p
 ```bash
 npm test           # node --test, built-in modules only (no browser needed)
 ```
+
+Deploying on Render: repository `leekh8/Site-Mapper`, branch `main`, root directory empty, build `npm install`, start `npm start`. `.puppeteerrc.cjs` keeps the Chrome download inside the project; with Puppeteer's default `~/.cache/puppeteer` the build succeeds but every crawl fails with "Could not find Chrome", because Render does not keep that directory for the running service.
 
 ## Security
 
