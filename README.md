@@ -16,7 +16,7 @@ Generating a `sitemap.xml` by hand is tedious and error-prone, and many online g
 
 - **Runtime:** Node.js (ES modules, `"type": "module"`)
 - **Server / views:** Express 4, EJS templates, express-session, body-parser
-- **Crawling / parsing:** Puppeteer (headless Chromium page load), Cheerio (HTML parsing)
+- **Crawling / parsing:** Puppeteer (headless Chromium page load; links are read from the rendered DOM)
 - **Email feedback:** Nodemailer (Gmail transport)
 - **Config:** dotenv
 
@@ -71,7 +71,7 @@ The server fetches user-supplied URLs with headless Chrome, so the main risk is 
 Site-Mapper/
 ├── index.js                  # Express app: routes, session, generate/download, feedback
 ├── utils/
-│   ├── sitemapGenerator.js   # Puppeteer + Cheerio BFS crawl with limits
+│   ├── sitemapGenerator.js   # Puppeteer BFS crawl with limits
 │   ├── sitemapXml.js         # XML building, escaping, same-site link normalization
 │   ├── egressProxy.js        # local proxy that pins every Chrome connection to a checked public IP
 │   ├── ssrfGuard.js          # private/reserved address checks

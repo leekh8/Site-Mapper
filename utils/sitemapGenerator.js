@@ -1,4 +1,3 @@
-import * as cheerio from "cheerio";
 import puppeteer from "puppeteer";
 import { startEgressProxy } from "./egressProxy.js";
 import { UserFacingError } from "./ssrfGuard.js";
@@ -17,6 +16,7 @@ const SKIPPED_RESOURCE_TYPES = new Set(["image", "media", "font"]);
 
 // 페이지 HTML 상한(문자 수). 이보다 크면 링크를 뽑지 않는다(메모리 보호).
 const MAX_HTML_CHARS = 5_000_000;
+const MAX_ANCHORS_PER_PAGE = 5_000; // 한 페이지에서 읽는 링크 수 상한
 
 const portOf = (u) => Number(u.port || (u.protocol === "https:" ? 443 : 80));
 
@@ -125,17 +125,25 @@ export const generateSitemapXML = async (
 
         const html = await page.content();
         if (html.length > MAX_HTML_CHARS) throw new Error("page too large");
-        const $ = cheerio.load(html);
-        $("a[href]").each((_, el) => {
-          const normalized = normalizeSameSiteLink($(el).attr("href"), finalUrl.href, siteHostname);
-          if (!normalized || seen.has(normalized)) return;
+        // 링크는 Chrome 이 이미 만든 DOM 에서 읽는다. 전에는 HTML 을 cheerio 로 한 번 더
+        // 파싱했는데, 그 하위 패키지(domutils, parse5, css-what)에 깊게 중첩된 문서로
+        // 멈추게 하는 취약점이 남아 있었고 cheerio 최신판도 고친 판을 받지 못한다.
+        // 페이지가 값을 꾸며 낼 수는 있지만 아래 같은 사이트 검사와 프록시를 그대로 거친다.
+        const hrefs = await page.$$eval("a[href]", (anchors, max) =>
+          anchors.slice(0, max).map((a) => String(a.getAttribute("href") ?? "")),
+          MAX_ANCHORS_PER_PAGE,
+        );
+        for (const href of Array.isArray(hrefs) ? hrefs : []) {
+          if (typeof href !== "string") continue;
+          const normalized = normalizeSameSiteLink(href, finalUrl.href, siteHostname);
+          if (!normalized || seen.has(normalized)) continue;
           if (seen.size >= lim.maxUrls) {
             truncated = true;
-            return;
+            break;
           }
           seen.add(normalized);
           queue.push({ url: normalized, depth: depth + 1 });
-        });
+        }
       } catch (e) {
         if (signal?.aborted) throw new UserFacingError("요청이 취소되었습니다.");
         if (depth === 0) {
